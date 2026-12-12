@@ -1,4 +1,5 @@
 -- Grow native log cards together; their native order, focus and voice IDs stay.
+local Ruby = require('umg_ruby')
 local M = {}
 local function valid(w) return w and w:IsValid() end
 local function canvas_slot(w)
@@ -65,11 +66,13 @@ function M.new()
         return state
     end
     function self:in_range(description, geometry)
-        local node, scroll = description.node, description.node:GetParent()
+        local node = description.node
+        if not valid(node) then return false end
+        local scroll = Ruby.parent_of(node, true)
         for _ = 1, 6 do
             if not valid(scroll) then return false end
             if scroll:IsA('/Script/UMG.ScrollBox') then break end
-            scroll = scroll:GetParent()
+            scroll = Ruby.parent_of(scroll, true)
         end
         if not valid(scroll) or not scroll:IsA('/Script/UMG.ScrollBox') then return false end
         description.scroll = scroll
@@ -146,7 +149,7 @@ function M.new()
             -- slot controls the ScrollBox row's desired height. The plates and
             -- voice controls already stretch/anchor to that height; changing
             -- their offsets would shrink a plate or move its icon twice.
-            local container = valid(panel) and panel:GetParent() or nil
+            local container = valid(panel) and Ruby.parent_of(panel, true) or nil
             local slot = canvas_slot(container) or canvas_slot(panel)
             if slot then
                 local saved = state:save(slot)

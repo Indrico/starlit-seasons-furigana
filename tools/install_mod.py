@@ -27,7 +27,7 @@ PATCH_NAMES = ("pakchunk99-EngPatch.pak", "pakchunk99-EngPatch.sig")
 SCRIPT_NAMES = ("main.lua", "umg_ruby.lua", "ruby_layout.lua", "reading_lookup.lua", "sha256.lua",
                 "native_bridge.lua", "dialogue_controller.lua", "settings.lua", "mod_menu.lua", "startup.lua",
                 "object_registry.lua", "ui_annotations.lua", "ui_geometry.lua", "ui_bindings.lua", "backlog.lua",
-                "performance_guard.lua")
+                "performance_guard.lua", "mv_frame_limit.lua")
 
 
 class InstallError(RuntimeError):

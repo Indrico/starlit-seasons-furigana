@@ -1,4 +1,4 @@
-STARLIT SEASON FURIGANA - v0.3.0-alpha.4 PRERELEASE
+STARLIT SEASON FURIGANA - v0.3.0-alpha.5-local.1 LOCAL TEST
 
 Requires THE IDOLM@STER STARLIT SEASON 1.61 / Steam build 8278842 on Windows x64.
 The UE4SS loader, prebuilt native bridge, and furigana annotations are included.
@@ -44,6 +44,12 @@ StarlitFurigana/user-settings.ini stores enabled, manual, auto_min_seconds,
 and auto_characters_per_second. The default timing is 3 seconds and 8 characters
 per second. Close the game before editing timing values (valid range: 1-60).
 This file is separate from protected runtime files and survives removal.
+To reduce GPU load during MV/live, set mv_fps_limit = 60 in that file with
+the game closed. Use 0 (default) to disable it or an integer from 30 to 240.
+While the master switch is on, this applies only during performances and
+keeps a lower existing limit. Afterward the mod restores the previous value
+if its limit is still in effect. Restart the game if the native FPS option
+does not take effect after a performance.
 
 EXISTING MODS
 This ZIP is intended for a fresh installation with no UE4SS loader installed.

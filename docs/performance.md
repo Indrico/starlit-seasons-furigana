@@ -1,5 +1,38 @@
 # Performance investigation
 
+## Local alpha.5 test build
+
+The Windows build `v0.3.0-alpha.5-local.1` adds an optional upper limit on
+MV/live frame rate. With the game closed, set `mv_fps_limit = 60` in
+`StarlitFurigana/user-settings.ini`. The default is 0 (off). Integer values
+from 30 to 240 are accepted. The master switch disables this feature. F7
+only changes annotations.
+
+The 250 ms lifecycle tick applies the ceiling on entry to a performance,
+including the manager's pause and photo screens. A stricter positive limit
+stays in place. On exit the mod restores the previous numeric `t.MaxFPS`
+value if its ceiling is still active. Attempts during map travel are bounded
+to 12 ticks per transition. The steady state makes no console calls. Check
+the UE4SS log for an unsuccessful transition. The mod does not save graphics
+settings or change driver settings. Because Unreal gives console writes
+[higher priority than game settings](https://dev.epicgames.com/documentation/en-us/unreal-engine/console-variables-in-cplusplus?application_version=4.27),
+restart the game if a change to the native FPS option does not take effect.
+
+During a local alpha.4 performance capture at 1080p, 116 of 9,465 present
+intervals exceeded 33.33 ms. The GPU reported software thermal slowdown
+throughout the overlapping samples. Repeated memory clock drops coincided
+with bursts of slow frames while the annotation guard was suspended.
+Separately, switching applications reduced displayed frame rate while the
+game continued to submit frames faster. These observations do not establish
+a driver defect or rule out other sources of stutter.
+
+An instrumented development build exercised a simulated performance on the
+title screen. PresentMon recorded 720 frames in the 12-second window with
+the 60 FPS ceiling, then 1,648 frames over ten seconds after restoring the
+previous unlimited value. These samples verify the transition. They do not
+measure cooling or frame pacing in a song. Repeat a sustained MV with the
+same stage, camera, driver, and window focus before comparing results.
+
 ## Alpha.4 scheduling and startup comparison
 
 The fast UI timer now pauses during a performance. On the pinned loader, a
@@ -7,7 +40,7 @@ private Steam startup test fed the guard a simulated manager transition.
 The counter stayed at 157 for 3.02 seconds after pausing and advanced by 201
 calls in the next five seconds after resumption. A renderer was present both
 before and after. This exercised real UE4SS timer dispatch with a simulated
-manager. Actual MV frame times for alpha.4 remain unmeasured.
+manager. The later local MV measurements are summarized above.
 
 ### Scheduling tests
 

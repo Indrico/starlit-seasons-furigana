@@ -29,7 +29,9 @@ local function visible(w, renderer)
         if w:IsA('/Script/UMG.CanvasPanel') then shared_parent = true end
         if not shared_parent and w.RenderOpacity and w.RenderOpacity < 0.01 and
             not (first and renderer and not renderer.options.overlay_only) then return false end
-        first, w = false, Ruby.parent_of(w)
+        local parent, missing_getter = Ruby.parent_of(w)
+        if missing_getter then return false end
+        first, w = false, parent
     end
     return not top or top:IsInViewport()
 end
@@ -49,7 +51,11 @@ function M.new(database, bridge, image_bindings, log)
     end
     local function candidate(w)
         if not M.eligible(w) then return false end
-        if not w:IsA('/Script/UMG.Image') then return true end
+        -- Notifications may wait for an entire MV. Recheck the live class
+        -- before walking a transient object whose address was reused.
+        if not w:IsA('/Script/UMG.Image') then
+            return w:IsA('/Script/UMG.TextBlock') or w:IsA('/Script/UMG.RichTextBlock')
+        end
         local name = w:GetFName():ToString():lower()
         if name:find('name', 1, true) or name:find('text', 1, true) or name:find('title', 1, true) then return true end
         local resource = w.Brush.ResourceObject

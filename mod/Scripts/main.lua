@@ -28,6 +28,7 @@ end
 local ui = require('ui_annotations').new(database, bridge, require('ui_bindings'), log)
 ui:set_enabled(master_enabled and enabled)
 local performance_suspended = false
+local frame_limit = require('mv_frame_limit').new(settings.mv_fps_limit, log)
 local native_wait_bypassed = false
 local function bypass_wait()
     -- Native line assignment sets a new hold before notifying Lua. During
@@ -294,6 +295,7 @@ end
 
 function StarlitFuriganaSetEnabled(value)
     master_enabled, settings.enabled = value, value
+    frame_limit:update(master_enabled and performance_suspended)
     ui:set_enabled(value and enabled)
     if not value then
         if bridge then bridge.disable() end
@@ -315,7 +317,9 @@ local function tick()
     local pending = commands
     commands = {}
     for _, callback in ipairs(pending) do callback() end
-    if performance:poll() then return end
+    local active = performance:poll()
+    frame_limit:update(master_enabled and active)
+    if active then return end
     resume_timer()
     menu:tick()
     if native_ready then startup.tick(master_enabled) end

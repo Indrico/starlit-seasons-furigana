@@ -176,6 +176,45 @@ class UIAnnotationTests(unittest.TestCase):
         self.assertEqual(self.state.scans, 3)
         self.assertEqual(self.state.updates, 2)
 
+    def test_resuming_after_mv_skips_recycled_objects_and_missing_parent_methods(self):
+        self.lua.execute('''
+            local ruby=package.loaded.umg_ruby
+            package.loaded.umg_ruby=nil
+            ruby.parent_of=require('umg_ruby').parent_of
+            package.loaded.umg_ruby=ruby
+            objects={}
+            test_tick()
+            ui:set_suspended(true)
+            local notify=notifications['/Script/UMG.TextBlock']
+            local recycled,orphan,ready=source(1),source(2),source(3)
+            notify(recycled);notify(orphan);notify(ready)
+            -- The queued wrapper still tests valid, but its address now
+            -- represents another object under the same transient widget.
+            recycled.IsA=function()return false end
+            recycled.name='WidgetTree /Engine/Transient.WBP_Test_C.WidgetTree'
+            local missing=setmetatable({IsValid=function()return false end},{__name='TrivialObject'})
+            recycled.GetParent,orphan.GetParent=missing,missing
+            orphan.GetOuter=function()error('missing GetParent is not a widget-tree root')end
+            local canvas=source(4)
+            canvas.IsA=function(_,c)return c=='/Script/UMG.CanvasPanel' end
+            ready.GetParent=function()return canvas end
+            ui:set_suspended(false);test_tick()
+            assert(not ui.entries[1] and not ui.entries[2].renderer)
+            assert(ui.entries[3].applied and updates==1)
+            assert(not ui.registry.batch and #ui.registry.pending==0)
+            orphan.GetParent=ready.GetParent
+            test_tick()
+            assert(ui.entries[2].applied and updates==2 and scans==3)
+            -- Losing the getter on an already attached source must not
+            -- leave its overlay behind when the layout is torn down.
+            ready.GetParent=missing
+            test_tick()
+            assert(detaches==1 and not ui.entries[3].renderer and not ui.active[3])
+            ready.GetParent=orphan.GetParent
+            test_tick()
+            assert(ui.entries[3].key and updates==3)
+        ''')
+
     def test_repeated_assignments_do_not_hide_or_redraw_and_style_still_refreshes(self):
         self.lua.execute('''
             test_tick()
@@ -432,6 +471,16 @@ class BacklogTests(unittest.TestCase):
             description={node=node,message=true,mini=false}
         ''')
 
+    def test_expired_log_parent_does_not_reach_scroll_or_geometry(self):
+        self.lua.execute('''
+            node.GetParent={IsValid=function()return false end}
+            node.GetOuter=function()error('log cards require a panel parent')end
+            assert(backlog:in_range(description,nil)==false)
+            node.GetParent=function()error('getter on expired row')end
+            node.IsValid=function()return false end
+            assert(backlog:in_range(description,nil)==false)
+        ''')
+
     def test_selected_and_unselected_cards_reserve_the_same_height(self):
         self.lua.execute('backlog:grow(description,160)')
         self.assertEqual(self.lua.eval('node._PanelSelectDefault.Slot.height'), 260)
@@ -508,6 +557,31 @@ class BacklogTests(unittest.TestCase):
 
 
 class OverlayLayoutTests(unittest.TestCase):
+    def test_reflected_parent_resolution_distinguishes_root_from_missing_method(self):
+        lua = LuaRuntime(unpack_returned_tuples=True)
+        lua.execute("package.path = ... .. '/?.lua;' .. package.path", SCRIPTS.as_posix())
+        lua.execute('''
+            local ruby=require('umg_ruby')
+            local alive=function()return true end
+            local outer={IsValid=alive,IsA=function(_,c)return c=='/Script/UMG.UserWidget' end}
+            local source={IsValid=alive,GetOuter=function()return outer end}
+            local parent={IsValid=alive}
+            -- Reflected functions are callable userdata in the pinned loader.
+            source.GetParent=setmetatable({IsValid=alive},{__call=function(_,self)
+                assert(self==source);return parent
+            end})
+            assert(ruby.parent_of(source)==parent)
+            parent=nil
+            assert(ruby.parent_of(source)==outer and ruby.parent_of(source,true)==nil)
+            source.GetParent=setmetatable({IsValid=function()return false end},{__name='TrivialObject'})
+            assert(ruby.parent_of(source)==nil and ruby.parent_of(source,true)==nil)
+            source.GetParent=nil
+            assert(ruby.parent_of(source)==nil)
+            source.GetParent=function()error('unexpected getter failure')end
+            local ok,err=pcall(ruby.parent_of,source)
+            assert(not ok and err:find('unexpected getter failure',1,true))
+        ''')
+
     def test_padded_overlay_does_not_inflate_native_canvas_desired_size(self):
         lua = LuaRuntime(unpack_returned_tuples=True)
         lua.execute("package.path = ... .. '/?.lua;' .. package.path", SCRIPTS.as_posix())

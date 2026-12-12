@@ -15,11 +15,16 @@ local function valid(object)
     return object and object:IsValid()
 end
 
--- A widget-tree root has no Panel parent. Continue through its owning
--- UserWidget so nested reusable controls can share an outer CanvasPanel.
-function M.parent_of(widget)
-    local parent = widget:GetParent()
+function M.parent_of(widget, panel_only)
+    -- UE4SS returns a truthy, invalid TrivialObject for a missing reflected
+    -- member. A queued wrapper can outlive its widget during a scene change.
+    -- Resolve once so an unavailable getter never aborts the discovery batch.
+    local get_parent = widget.GetParent
+    if type(get_parent) ~= 'function' and not valid(get_parent) then return nil, true end
+    local parent = get_parent(widget)
     if valid(parent) then return parent end
+    if panel_only then return nil end
+    -- Only a real widget-tree root can cross to its owning UserWidget.
     local outer = widget:GetOuter()
     for _ = 1, 4 do
         if not valid(outer) then return nil end
@@ -147,16 +152,16 @@ function M.attach(source, options)
     options = options or {}
     assert(valid(source), 'A valid source text widget is required')
     local canvas_class = required('/Script/UMG.CanvasPanel')
-    local parent = options.geometry and M.parent_of(source) or source:GetParent()
+    local parent = M.parent_of(source, not options.geometry)
     while valid(parent) and not parent:IsA(canvas_class) do
-        parent = options.geometry and M.parent_of(parent) or parent:GetParent()
+        parent = M.parent_of(parent, not options.geometry)
     end
     assert(valid(parent), 'The source text has no CanvasPanel ancestor')
     local text_slot = source.Slot
     local anchor_source = source
     local vertical_box_slot
     if not options.geometry and valid(text_slot) and text_slot:IsA('/Script/UMG.VerticalBoxSlot') then
-        local box = source:GetParent()
+        local box = M.parent_of(source, true)
         assert(box:GetChildrenCount() == 1 and box:GetChildAt(0):GetAddress() == source:GetAddress(),
             'Only a single-text VerticalBox can host choice ruby')
         anchor_source, vertical_box_slot = box, text_slot
@@ -415,7 +420,7 @@ function Renderer:_source_visible()
     while valid(widget) do
         if not widget:IsVisible() then return false end
         if widget:GetAddress() == self.parent:GetAddress() then break end
-        widget = self.options.geometry and M.parent_of(widget) or widget:GetParent()
+        widget = M.parent_of(widget, not self.options.geometry)
     end
     return true
 end

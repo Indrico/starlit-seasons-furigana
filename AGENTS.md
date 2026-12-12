@@ -8,7 +8,16 @@ in **English**.
 
 ## Current development milestone
 
-The current milestone is **v0.3.0-alpha.4**, reducing UI scheduling delays,
+The local test build is **v0.3.0-alpha.5-local.1**. It guards stale widget
+notifications and missing GetParent methods after MV/live. The optional
+`mv_fps_limit` preference defaults to 0 and is set to 60 on the test machine.
+Use the slow lifecycle timer to restore the prior frame limit. See the
+[local test record](docs/performance.md) for the in-engine check and the
+remaining in-song test. The 181 automated tests include 129 under `tests/`.
+Keep this build local pending player testing. The public package remains
+alpha.4. Set a new public version before packaging a future release.
+
+The published milestone is **v0.3.0-alpha.4**, reducing UI scheduling delays,
 pausing the fast timer during MV/live and correcting selected readings. Names, menus, and
 backlog were introduced in alpha.1. Check the actual
 GitHub tag and release assets before assuming publication succeeded.
@@ -312,8 +321,8 @@ python -m venv .venv
 & '.\.venv\Scripts\python.exe' -m unittest discover -s tests -v
 ```
 
-The current suites contain **170 tests** covering 24 reading, 9 extraction, 12
-Python installer, 7 Windows portable, 4 frame-time summary and 114 Lua lookup/layout/runtime/controller/menu/performance
+The current suites contain **181 tests** covering 24 reading, 9 extraction, 12
+Python installer, 7 Windows portable, 4 frame-time summary and 125 Lua lookup/layout/runtime/controller/menu/performance
 tests. These use synthetic data without launching the game. Portable tests
 require Windows; Lua tests require the development dependencies.
 
