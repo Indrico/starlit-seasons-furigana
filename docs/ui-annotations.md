@@ -155,7 +155,7 @@ Suspension is independent of master/F7 state and manual dialogue preferences.
 Native performance controls, lyrics, pause/photo screens, and camera behavior
 remain available. On manager expiry, normal preparation resumes.
 
-The local alpha.5 build rechecks queued widget classes after scene changes.
+Alpha.5 rechecks queued widget classes after scene changes.
 UE4SS can return a non-callable placeholder when a reflected getter is
 missing. Parent traversal skips that object and lets the rest of the queue
 advance. Previously attached overlays detach if the getter disappears.

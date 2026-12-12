@@ -1,4 +1,4 @@
-# Drag-and-drop installation — v0.3.0-alpha.4
+# Drag-and-drop installation — v0.3.0-alpha.5
 
 The Windows package includes the UE4SS loader, compiled native bridge, and prebuilt furigana annotations.
 **No Python, compilation, game-data extraction, or separate downloads are needed.**
@@ -11,8 +11,8 @@ See [UI support and limits](ui-annotations.md) and [controls](dialogue-controls.
 
 ## Fresh installation
 
-1. Download **`starlit-season-furigana-v0.3.0-alpha.4-windows-x64.zip`** from the
-   [release page](https://github.com/Indrico/starlit-seasons-furigana/releases/tag/v0.3.0-alpha.4).
+1. Download **`starlit-season-furigana-v0.3.0-alpha.5-windows-x64.zip`** from the
+   [release page](https://github.com/Indrico/starlit-seasons-furigana/releases/tag/v0.3.0-alpha.5).
    Choose this asset rather than GitHub's automatic **Source code** archives.
 2. Close the game. In Steam, open **Properties → Installed Files → Browse**.
 3. Extract **all contents** of the ZIP into that game folder, next to
@@ -64,6 +64,20 @@ restores native behavior; the startup preference applies on the next launch.
 Automatic mode waits at least three seconds per page, and longer for more text.
 Preferences are stored in `StarlitFurigana/user-settings.ini`. Close the game
 before editing timing values; see [preferences](dialogue-controls.md).
+
+## Optional performance frame limit
+
+Close the game and add `mv_fps_limit = 60` to `StarlitFurigana/user-settings.ini`.
+Create the file if missing. Use 0 (default) to disable the ceiling or choose
+an integer from 30 to 240. The limit applies during MV/live and the associated
+pause and photo screens. A lower existing limit stays in effect. The mod
+restores the previous value when you leave, provided its own limit is still
+active. F8 in OPTION controls all features, including the cap.
+
+For a global setting, use **最大フレームレート** in the game's graphics menu.
+**垂直同期 (VSync)** is a separate option. The mod leaves VSync unchanged.
+Restart the game if a native FPS change does not apply after an MV.
+See [performance testing](performance.md) for results and limitations.
 
 ## Requirements and existing installations
 

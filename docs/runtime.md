@@ -1,5 +1,15 @@
 # Runtime behavior and verification
 
+## Alpha.5 menu recovery and frame limit
+
+The public ZIP contains the same 28 runtime files as the tested local
+candidate. Only the manifest version and quick-start text changed. The
+player reported a successful local test with the 60 FPS preference enabled.
+A separate instrumented build resolved parents for 100 live text widgets,
+handled an object without GetParent, and restored the previous frame limit
+after a simulated transition. See [performance measurements](performance.md).
+No matched in-song temperature comparison was recorded.
+
 ## Alpha.4 scheduling and reading checks
 
 On 2026-12-12 the Windows ZIP passed installation, launch through Steam,

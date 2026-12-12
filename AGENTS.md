@@ -8,16 +8,12 @@ in **English**.
 
 ## Current development milestone
 
-The local test build is **v0.3.0-alpha.5-local.1**. It guards stale widget
+The player prerelease is **v0.3.0-alpha.5**. It guards stale widget
 notifications and missing GetParent methods after MV/live. The optional
-`mv_fps_limit` preference defaults to 0 and is set to 60 on the test machine.
-Use the slow lifecycle timer to restore the prior frame limit. See the
-[local test record](docs/performance.md) for the in-engine check and the
-remaining in-song test. The 181 automated tests include 129 under `tests/`.
-Keep this build local pending player testing. The public package remains
-alpha.4. Set a new public version before packaging a future release.
+`mv_fps_limit` preference defaults to 0. The 250 ms lifecycle timer restores
+the prior frame limit. See the [test record](docs/performance.md).
 
-The published milestone is **v0.3.0-alpha.4**, reducing UI scheduling delays,
+The previous milestone was **v0.3.0-alpha.4**, reducing UI scheduling delays,
 pausing the fast timer during MV/live and correcting selected readings. Names, menus, and
 backlog were introduced in alpha.1. Check the actual
 GitHub tag and release assets before assuming publication succeeded.
@@ -93,7 +89,7 @@ padded host enlarged the footer background and shifted Enter/Esc to the left.
   and temporary UI samplers. Inspect the live ownership state before changing it.
 
 `main` contains the v0.3 UI extension and the v0.2 dialogue/performance changes.
-The player prerelease is **v0.3.0-alpha.4**. Verify its GitHub metadata and asset
+Verify its GitHub metadata and asset
 checksum before installation. Do not overwrite historical release assets.
 The user's local `plan.md` is intentionally untracked.
 
@@ -187,15 +183,15 @@ The public repository is
   `75dc8b081d324fe0598a87b26e37d13a84d3648cbb1d08eb48c514376407a11b`.
   The experimental URL can change; verify the hash and do not substitute a
   newer loader without compatibility testing.
-- Player asset: `starlit-season-furigana-v0.3.0-alpha.4-windows-x64.zip`.
+- Player asset: `starlit-season-furigana-v0.3.0-alpha.5-windows-x64.zip`.
   ZIP SHA-256:
-  `8eebdf1742fb7d1ad8bd70e72130006d3916b77a2f88ad0b5cdae24368378ace`.
+  `d0480320575ebe888953d03677d56f02639d12af822888bca268fab50dd5ced1`.
 
 Extract all ZIP contents next to `StarlitSeason.exe`,
 run `Check-Furigana.cmd` with the game closed, then launch through Steam.
 Furigana starts enabled and dialogue is manual; F6 changes progression and F7
 toggles annotations. OPTION contains the master switch (F8 while open).
-The package contains 27 owned runtime files and five helpers, including the
+The package contains 28 owned runtime files and five helpers, including the
 precompiled bridge, UE4SS's MIT license, and MinHook's license. Uninstall the old
 managed version before an upgrade; preserve preferences.
 
@@ -205,6 +201,7 @@ managed version before an upgrade; preserve preferences.
 | --- | --- |
 | `mod/Scripts/main.lua` | Native events, discovery/fallback, lifecycle, F6/F7/F8, master switch |
 | `mod/Scripts/object_registry.lua` | One initial class scan, queued construction notifications, expired-object cleanup |
+| `mod/Scripts/mv_frame_limit.lua` | Optional performance cap and restoration |
 | `mod/Scripts/performance_guard.lua` | MV/live lifecycle gate; cached object checks, no recurring global scans |
 | `mod/Scripts/ui_annotations.lua` | Independent menu/name/log lifecycle, budgets, bounded lookup, restoration |
 | `mod/Scripts/ui_geometry.lua` | Cached native geometry and supported relative transforms |
@@ -333,13 +330,10 @@ controls. Candidate coverage is 295,405 of 295,416 visible kanji, with nine
 unresolved records. **Zero complete records were manually reviewed.**
 Coverage is not linguistic accuracy.
 
-The alpha.4 ZIP passed installation, a Steam startup check with an independent
-timed-exit test helper, removal and reinstallation. Its fast timer was checked
-with a simulated performance transition in a separate private build. Prior
-visual, F7 and actual MV checks belong to earlier versions. Verify the published
-download against the checksum above.
-See [the verification record](docs/runtime.md) and
-[release notes](docs/releases/v0.3.0-alpha.4.md) for evidence.
+The alpha.5 runtime matches the player-tested local build. Only the ZIP
+manifest version and quick-start text changed. Verify the published asset
+against the checksum above. See [runtime checks](docs/runtime.md) and the
+[release notes](docs/releases/v0.3.0-alpha.5.md).
 
 For documentation-only changes, check links, commands, and `git diff --check`;
 re-running game tests is unnecessary. For behavior changes, run affected suites
@@ -413,9 +407,9 @@ mod is installed. Do not reinstall or remove a working runtime merely to edit
 source documentation. Keep private test probes out of the final player package.
 
 The v0.3 player ZIP is in the sibling
-`releases/v0.3.0-alpha.4-candidate1/` directory, with the checksum above.
+`releases/v0.3.0-alpha.5-candidate1/` directory, with the checksum above.
 The historical optimized v0.2 ZIP is in `releases/v0.2.0-alpha.1-optimized/`. The
 `v0.2.0-alpha.1-final` folder and candidate record describe an earlier functional
 checkpoint, not the optimized release. Private profiling ZIPs must never be
 published. The final installation is portable-managed, enabled, and manual;
-inspect live state before operating. The game is closed after verification.
+inspect live state before operating. Check for running game processes before installation.

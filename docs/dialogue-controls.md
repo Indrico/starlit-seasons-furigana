@@ -1,6 +1,6 @@
 # Manual dialogue and fixed-size furigana
 
-These dialogue controls are retained in v0.3.0-alpha.4. Name, menu, and backlog
+These dialogue controls are retained in v0.3.0-alpha.5. Name, menu, and backlog
 annotations have a [separate lifecycle](ui-annotations.md). The historical
 [v0.1.0-alpha.2 package](releases/v0.1.0-alpha.2.md) keeps its earlier behavior.
 See [performance measurements](performance.md) for the optimized runtime.
@@ -59,11 +59,13 @@ enabled = true
 manual = true
 auto_min_seconds = 3.000
 auto_characters_per_second = 8.000
+mv_fps_limit = 0
 ```
 
 Page duration is `max(auto_min_seconds, base_character_count /
 auto_characters_per_second)`. Whitespace does not contribute to the count.
-The two numeric settings accept values from 1 to 60. Invalid/missing values use
+The [optional MV limit](performance.md) accepts 0 or an integer from 30 to 240.
+The two dialogue timing settings accept values from 1 to 60. Invalid/missing values use
 the defaults above. The file is parsed as data and is never executed as Lua.
 Installation/removal preserves this preference file.
 

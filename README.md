@@ -6,7 +6,7 @@ For AI contributors, [AGENTS.md](AGENTS.md) records the implementation, release 
 
 This targets Steam build `8278842` (game 1.61, Unreal Engine 4.24), using UE4SS and the game's original font. The current development implementation adds manual dialogue, immediate complete furigana, and fixed font sizes. **F6** switches manual/automatic progression; **F7** toggles furigana. See [dialogue controls and preferences](docs/dialogue-controls.md).
 
-The **v0.3.0-alpha.4** prerelease extends annotations to names, Japanese UI, and backlog while
+The **v0.3.0-alpha.5** prerelease extends annotations to names, Japanese UI, and backlog while
 preserving native UI fonts and widths. Menus use smaller ruby following player
 feedback; names and log text retain larger readings. See [UI annotations](docs/ui-annotations.md)
 for the data pipeline, layout rules, and supported fallbacks. The package also
@@ -14,21 +14,19 @@ includes manual dialogue, compact fixed dialogue fonts, an Options master switch
 and startup-logo skipping. See [performance evidence](docs/performance.md) for
 sampled measurements and their limits.
 
-Alpha.4 retries new labels as soon as their layout is available and skips
-redundant work when the game assigns the same text repeatedly. The fast UI timer
-pauses during MV/live playback and resumes automatically. The package also
-revises selected counters, idioms and context-dependent readings. Original text
-remains visible during preparation. See the [release notes](docs/releases/v0.3.0-alpha.4.md)
-for timing measurements and remaining limitations.
+Alpha.5 fixes repeated GetParent errors when returning from a performance.
+It adds an optional MV/live frame limit. Set `mv_fps_limit = 60` in
+`StarlitFurigana/user-settings.ini` with the game closed to enable it.
+The default is off. See the [release notes](docs/releases/v0.3.0-alpha.5.md).
 
 ![Current development layout at 1920 by 1080](docs/images/compact-dialogue-1080p.jpg)
 
 ## Download and usage
 
-Download [v0.3.0-alpha.4](https://github.com/Indrico/starlit-seasons-furigana/releases/tag/v0.3.0-alpha.4)
+Download [v0.3.0-alpha.5](https://github.com/Indrico/starlit-seasons-furigana/releases/tag/v0.3.0-alpha.5)
 and follow the [English usage guide](docs/usage.md).
 
-Choose **`starlit-season-furigana-v0.3.0-alpha.4-windows-x64.zip`**. Extract its
+Choose **`starlit-season-furigana-v0.3.0-alpha.5-windows-x64.zip`**. Extract its
 contents next to `StarlitSeason.exe`, run **Check-Furigana.cmd**, and launch through
 Steam. **No Python, build steps, extraction, or separate loader download are needed.**
 The package includes the pinned UE4SS loader, native DLL, and prebuilt kana annotations.
@@ -113,7 +111,7 @@ The [reverse-engineering notes](docs/reverse-engineering.md) describe the eviden
 
 The tests use synthetic data and do not require or launch the game. In-game verification is recorded separately.
 
-All 170 tests passed, including 24 reading, 9 extraction, 12 Python installer,
-7 Windows package/helper, 114 Lua runtime and 4 frame-time summary tests.
+All 181 tests passed, including 24 reading, 9 extraction, 12 Python installer,
+7 Windows package/helper, 125 Lua runtime and 4 frame-time summary tests.
 The prebuilt table was also checked against all 62,508 distinct local source
 strings, including 56,506 entries with readings.

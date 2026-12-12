@@ -1,8 +1,8 @@
 # Performance investigation
 
-## Local alpha.5 test build
+## Alpha.5 performance frame limit
 
-The Windows build `v0.3.0-alpha.5-local.1` adds an optional upper limit on
+The Windows build `v0.3.0-alpha.5` adds an optional upper limit on
 MV/live frame rate. With the game closed, set `mv_fps_limit = 60` in
 `StarlitFurigana/user-settings.ini`. The default is 0 (off). Integer values
 from 30 to 240 are accepted. The master switch disables this feature. F7
