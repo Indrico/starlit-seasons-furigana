@@ -34,8 +34,8 @@ words. Conflicting aliases are omitted. Unknown/player-defined names keep their
 native rendering.
 
 The local dataset contains 35 verified character identities and 160 exact-name
-aliases. The combined corpus has 62,508 distinct strings and 56,494 annotated
-entries. Candidate kanji coverage is 294,980 / 295,416, with 467 records containing
+aliases. The combined corpus has 62,508 distinct strings and 56,506 annotated
+entries. Candidate kanji coverage is 295,405 / 295,416, with nine records containing
 unresolved cases. Zero complete records have been manually reviewed. Coverage
 does not establish linguistic accuracy.
 
@@ -83,6 +83,23 @@ was already at the bottom. Voice IDs, native click handlers, and selection remai
 
 ## Work scheduling
 
+Alpha.4 gives text admission the first 1.5 ms of a tick and checks image
+admission up to the 2 ms mark. These are cooperative deadlines checked after
+each group of four objects, including parent traversal. The per-tick ceilings
+are 64 text objects and 24 images. Only the three supported asset families or
+widgets named for a title, name or text enter image tracking. An unchanged
+image no longer receives repeated UMG position, scale or visibility writes.
+
+After a missing geometry or backlog layout result, the UI timer can retry on
+the next tick, up to 16 retries before normal polling. A newly hidden control
+gets up to three quick retries. Inactive screens wait for root visibility.
+Each source gets at most one scheduled inspection per tick. A native text
+change can still run immediately. Repeating an identical assignment leaves
+its current reading or partially prepared layout intact. The regular refresh
+continues to check style and position. A changed name is checked against the
+exact-name list once, including misses. Both toggles and performance suspension
+cancel pending work. See [measurements](performance.md) for the timing model.
+
 Text and image discovery each use an initial snapshot followed by construction
 notifications. New notifications take priority over the initial backlog. There
 are no periodic global widget scans. Root visibility is shared between labels;
@@ -124,10 +141,15 @@ run at most every 250 ms; a native dialogue assignment can request an early
 check. While a performance manager is alive, both discovery loops return before
 walking widgets. SetText callbacks return before reading their contexts, and
 lookups, geometry checks, native font prepasses, and generated run updates stop.
-Existing overlays and backlog sizing are restored once on entry. Queued object
-notifications can still collect references for admission after the performance.
-The loader, tiny timer callbacks, and native bridge remain loaded. This is not
-a claim of zero mod CPU usage or that every frame drop originates in furigana.
+Existing overlays and backlog sizing are restored once on entry. Alpha.4 pauses
+the 16 ms timer itself when supported. The 250 ms lifecycle and input timer
+checks for manager expiry and wakes the UI timer. If the loader cannot pause
+it, the fast timer returns before doing UI work. The native dialogue wait is
+released while the controller is suspended. The next supported dialogue line
+restores the saved manual or automatic setting. The loader, native bridge and
+object notifications remain loaded. The dialogue registry processes up to 32
+queued text objects per slow tick, except when a native choice event requires
+all pending labels immediately.
 
 Suspension is independent of master/F7 state and manual dialogue preferences.
 Native performance controls, lyrics, pause/photo screens, and camera behavior

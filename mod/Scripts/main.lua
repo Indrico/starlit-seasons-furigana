@@ -28,12 +28,39 @@ end
 local ui = require('ui_annotations').new(database, bridge, require('ui_bindings'), log)
 ui:set_enabled(master_enabled and enabled)
 local performance_suspended = false
+local native_wait_bypassed = false
+local function bypass_wait()
+    -- Native line assignment sets a new hold before notifying Lua. During
+    -- a performance no controller tick will release it. Leave the native
+    -- wait free until a normal line is assigned again.
+    if native_ready and master_enabled then
+        bridge.auto()
+        bridge.release()
+        native_wait_bypassed = true
+    end
+end
+local ui_timer, ui_paused
+local function resume_timer()
+    if ui_paused then
+        local ok, resumed = pcall(UnpauseDelayedAction, ui_timer)
+        if ok and resumed then ui_paused = false end
+    end
+end
 local performance = require('performance_guard').new(function()
     return bridge and bridge.clock and bridge.clock() or os.clock()
 end, function(active)
     performance_suspended = active
+    -- Leave only the slow lifecycle/input timer running during a performance.
+    -- Older loaders can keep the early-return path if pausing is unavailable.
+    if active and ui_timer and PauseDelayedAction and UnpauseDelayedAction then
+        local ok, paused = pcall(PauseDelayedAction, ui_timer)
+        ui_paused = ok and paused
+    elseif not active then
+        resume_timer()
+    end
     ui:set_suspended(active)
     if active then
+        bypass_wait()
         if controller then controller:clear() end
         for _, entry in pairs(entries) do
             if entry.renderer then entry.renderer:detach() end
@@ -65,7 +92,7 @@ local owners = Registry.new({'/Script/imal.WidgetCommuScriptMessage', '/Script/i
     '/Script/imal.WidgetCommuScriptNovel'})
 local sources = Registry.new({'/Script/UMG.RichTextBlock', '/Script/UMG.TextBlock'}, function(object)
     return not Ruby.is_generated(object) and is_dialogue_source(object)
-end)
+end, {admit_limit = 32})
 
 local function register_source(object)
     local address = object:GetAddress()
@@ -79,8 +106,8 @@ local function register_source(object)
     return entry
 end
 
-local function discover()
-    for _, object in pairs(sources:objects()) do
+local function discover(synchronous)
+    for _, object in pairs(synchronous and sources:drain() or sources:objects()) do
         register_source(object)
     end
 end
@@ -199,8 +226,13 @@ function StarlitFuriganaNativeReady()
 end
 
 function StarlitFuriganaNativeLine(widget_address, generation, expected_text)
-    if not master_enabled or performance:poll(true) then return end
+    if not master_enabled then return end
+    if performance:poll(true) then bypass_wait(); return end
     StarlitFuriganaNativeClear()
+    if native_wait_bypassed then
+        controller:set_manual(settings.manual)
+        native_wait_bypassed = false
+    end
     controller:set_line(nil, expected_text)
     local owner = owners:find(widget_address)
     if owner then
@@ -251,7 +283,7 @@ end
 
 function StarlitFuriganaNativeChoices()
     if not master_enabled or performance:poll(true) then return end
-    discover()
+    discover(true)
     for _, entry in pairs(entries) do
         if entry.name:find('WBP_Commu_Select_C', 1, true) then
             entry.last_attempt_key, entry.choice_ready = nil, true
@@ -284,6 +316,7 @@ local function tick()
     commands = {}
     for _, callback in ipairs(pending) do callback() end
     if performance:poll() then return end
+    resume_timer()
     menu:tick()
     if native_ready then startup.tick(master_enabled) end
     discover()
@@ -312,6 +345,7 @@ bind(Key.F6, function()
     if not master_enabled then log('Enable the mod in Options before changing dialogue mode.'); return end
     if not native_ready then log('Manual/auto control is unavailable without the supported native bridge.'); return end
     controller:set_manual(not controller.manual)
+    if performance_suspended or native_wait_bypassed then bypass_wait() end
     local ok, message = Settings.save(settings_path, settings)
     if not ok then log('Could not save user preferences: ' .. tostring(message)) end
     log(controller.manual and 'Manual dialogue: press the normal advance input to continue.' or 'Automatic dialogue enabled.')
@@ -336,7 +370,7 @@ end)
 
 bind(Key.F8, function() menu:toggle_visible() end)
 
-LoopInGameThreadWithDelay(16, function()
+ui_timer = LoopInGameThreadWithDelay(16, function()
     local detected, active = pcall(performance.poll, performance)
     if not detected or active then return end
     local ok, error_message = pcall(ui.tick, ui)

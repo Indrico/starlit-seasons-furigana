@@ -22,6 +22,8 @@ RUNS = re.compile(r"[\u3400-\u9fff\uf900-\ufaff\U00020000-\U0002ffff\U00030000-\
 # Preserve markup and substitution syntax verbatim, including their attributes.
 CONTROLS = re.compile(r"<[^<>\r\n]*>|\{[^{}\r\n]*\}|%\d*\$?[sdif]|\\[nrt]|\r\n|\r|\n")
 KANA_READING = re.compile(r"[ぁ-ゖーゝゞ]+\Z")
+DIGIT_COUNTER = re.compile(r"(?:[0-9０-９]+[\u3400-\u9fff]+)+\Z")
+ASCII_DIGITS = str.maketrans("０１２３４５６７８９", "0123456789")
 
 
 def hiragana(text: str) -> str:
@@ -51,12 +53,28 @@ def align(surface: str, reading: str) -> list[dict] | None:
     return result
 
 
+def compound_segments(surface: str, reading: str) -> list[dict]:
+    """Only an explicit counter override may put ruby over digits and kanji."""
+    if DIGIT_COUNTER.fullmatch(surface) and KANA_READING.fullmatch(reading):
+        return [{"base": surface, "reading": reading}]
+    aligned = align(surface, reading)
+    if aligned is None:
+        raise ValueError("Compound override cannot be aligned")
+    return aligned
+
+
 class Annotator:
     def __init__(self, overrides: dict | None = None):
         self.tokenizer = dictionary.Dictionary().create()
         self.overrides = overrides or {}
         self.tokens = self.overrides.get("tokens", {})
         self.source_tokens = self.overrides.get("source_tokens", {})
+        self.compounds = self.overrides.get("compounds", {})
+        self.source_compounds = self.overrides.get("source_compounds", {})
+        self.compound_limits = {}
+        for rules in (self.compounds, *self.source_compounds.values()):
+            for key in rules:
+                self.compound_limits[key[0]] = max(self.compound_limits.get(key[0], 0), len(key))
         # Sudachi may split uncommon names (心白, 摩美々) into ordinary words.
         # Multi-character name overrides therefore run before tokenization;
         # single-character overrides remain token-only to preserve 真っ赤 etc.
@@ -66,6 +84,26 @@ class Annotator:
         }
         alternatives = sorted(self.phrases, key=lambda text: (-len(text), text))
         self.phrase_pattern = re.compile("|".join(map(re.escape, alternatives))) if alternatives else None
+
+    def _compound(self, text, morphemes, index, contextual_tokens, contextual_compounds):
+        """Longest match at token boundaries, without re-tokenizing adjacent words."""
+        start = morphemes[index].begin()
+        # Sudachi may emit an empty morpheme at the end of a text.
+        limit = self.compound_limits.get(text[start:start + 1].translate(ASCII_DIGITS))
+        if limit is None:
+            return None
+        match = None
+        for end in range(index, len(morphemes)):
+            part = morphemes[end]
+            if (part.end() - start > limit or
+                    part.surface() in contextual_tokens or part.surface() in self.tokens):
+                break
+            candidate = text[start:part.end()]
+            key = candidate.translate(ASCII_DIGITS)
+            reading = contextual_compounds.get(key, self.compounds.get(key))
+            if reading:
+                match = end + 1, candidate, reading
+        return match
 
     def annotate(self, source: str) -> tuple[list[dict], list[dict]]:
         if source in self.overrides.get('exact', {}):
@@ -77,6 +115,7 @@ class Annotator:
         issues: list[dict] = []
         source_hash = hashlib.sha256(source.encode("utf-8")).hexdigest()
         contextual_tokens = self.source_tokens.get(source_hash, {})
+        contextual_compounds = self.source_compounds.get(source_hash, {})
 
         def append(segment: dict):
             if not segment["base"]:
@@ -87,8 +126,18 @@ class Annotator:
                 segments.append(segment)
 
         def tokenize_part(text: str):
-            for morpheme in self.tokenizer.tokenize(text, tokenizer.Tokenizer.SplitMode.C):
+            morphemes = self.tokenizer.tokenize(text, tokenizer.Tokenizer.SplitMode.C)
+            index = 0
+            while index < len(morphemes):
+                morpheme = morphemes[index]
                 surface = morpheme.surface()
+                match = self._compound(text, morphemes, index, contextual_tokens, contextual_compounds)
+                if match:
+                    index, compound, reading = match
+                    for segment in compound_segments(compound, reading):
+                        append(segment)
+                    continue
+                index += 1
                 if not KANJI.search(surface):
                     append({"base": surface})
                     continue
@@ -99,6 +148,14 @@ class Annotator:
                     issues.append({"surface": surface, "reason": "out_of_dictionary"})
                     continue
                 aligned = align(surface, reading)
+                # Sudachi sometimes includes a kana gloss in the token while
+                # returning the pronunciation of only its preceding word.
+                if aligned is None and not overridden:
+                    gloss = re.search(r"(?:（[ァ-ヺー]+）|\([ァ-ヺー]+\))\Z", surface)
+                    if gloss:
+                        aligned = align(surface[:gloss.start()], reading)
+                        if aligned:
+                            aligned.append({"base": gloss.group()})
                 if aligned is None:
                     append({"base": surface})
                     issues.append({"surface": surface, "candidate_reading": hiragana(reading), "reason": "alignment_failed"})

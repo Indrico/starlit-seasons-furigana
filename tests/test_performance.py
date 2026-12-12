@@ -51,6 +51,41 @@ class RegistryTests(unittest.TestCase):
         self.assertTrue(self.lua.eval('found==later'))
         self.assertEqual(self.state.scans, 1)
 
+    def test_sliced_admission_keeps_every_new_arrival_and_snapshot_entry(self):
+        self.lua.execute('''
+            function FindAllOf()
+                scans=scans+1
+                local all={}
+                for i=1,20 do all[i]=object(i) end
+                return all
+            end
+            registry=require('object_registry').new({'/Script/UMG.TextBlock'},nil,{incremental=true,admit_limit=16})
+            local seen={}
+            local function admit(w,address,name)
+                assert(not seen[address] and name==w.name)
+                seen[address]=true
+            end
+            local function step() registry:take_new(function()return true end,admit) end
+            step()
+            for i=21,42 do callbacks['/Script/UMG.TextBlock'](object(i)) end
+            step()
+            assert(seen[42] and not seen[38] and not seen[5])
+            for i=1,12 do step() end
+            for i=1,42 do assert(seen[i]) end
+            assert(scans==1)
+        ''')
+
+    def test_choice_event_drains_previous_batch_and_queued_labels(self):
+        self.lua.execute('''
+            function FindAllOf() scans=scans+1;return {object(1),object(2),object(3)} end
+            registry=require('object_registry').new({'/Script/UMG.TextBlock'},nil,{admit_limit=1})
+            registry:objects();assert(not registry.entries[2])
+            callbacks['/Script/UMG.TextBlock'](object(4))
+            local labels=registry:drain()
+            for i=1,4 do assert(labels[i]) end
+            assert(scans==1)
+        ''')
+
     def test_notifications_do_not_read_uninitialized_fields(self):
         self.lua.execute('''
             later=object(2)
@@ -116,6 +151,43 @@ class NativePerformanceTests(unittest.TestCase):
 
 
 class MeasurementTests(unittest.TestCase):
+    def test_image_refresh_skips_redundant_writes_but_tracks_fades_and_motion(self):
+        lua = LuaRuntime(unpack_returned_tuples=True)
+        lua.execute("package.path = ... .. '/?.lua;' .. package.path", SCRIPTS.as_posix())
+        lua.execute('''
+            local writes,prepasses,dpi=0,0,1
+            local function write() writes=writes+1 end
+            function FName(n)return n end
+            function LoadAsset()return {} end
+            local function dummy(n)
+                return setmetatable({IsValid=function()return true end,GetAddress=function()return n end,
+                    GetFullName=function()return n end,GetParent=function()return nil end,
+                    GetOuter=function()return nil end,IsA=function(_,c)return c=='/Script/UMG.CanvasPanel' end,
+                    GetViewportScale=function()return dpi end,Conv_StringToText=function(_,s)return s end,
+                    AddChildToCanvas=function()return dummy('slot') end,
+                    ForceLayoutPrepass=function()prepasses=prepasses+1 end,
+                    ColorAndOpacity={SpecifiedColor={}},Font={OutlineSettings={OutlineColor={}}},
+                    GetDesiredSize=function()return {X=30,Y=20} end},
+                    {__index=function(_,k)assert(k:match('^Set'));return write end})
+            end
+            function StaticFindObject(n)return dummy(n)end
+            function StaticConstructObject(_,_,n)return dummy(n)end
+            local parent,source=dummy('parent'),dummy('source')
+            source.GetParent=function()return parent end
+            local g={size={X=100,Y=40},scale={X=1,Y=1},position={X=25,Y=9},absolute_scale=1}
+            local shown=true
+            local r=require('umg_ruby').attach_image(source,function()if shown then return g end end)
+            local binding={reading='あ'}
+            assert(r:update(binding) and prepasses==1)
+            writes=0
+            for i=1,100 do r:update(binding) end
+            assert(writes==0)
+            g.position.X=64;r:update(binding);assert(writes==1)
+            shown=false;r:update(binding);r:update(binding);assert(writes==2)
+            shown=true;r:update(binding);assert(writes==3)
+            dpi=2;r:update(binding);assert(prepasses==2 and r.font_size==28)
+        ''')
+
     def test_ui_text_changes_reuse_font_configuration_and_keep_source_font_unchanged(self):
         lua = LuaRuntime(unpack_returned_tuples=True)
         lua.execute("package.path = ... .. '/?.lua;' .. package.path", SCRIPTS.as_posix())

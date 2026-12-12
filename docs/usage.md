@@ -1,4 +1,4 @@
-# Drag-and-drop installation — v0.3.0-alpha.3
+# Drag-and-drop installation — v0.3.0-alpha.4
 
 The Windows package includes the UE4SS loader, compiled native bridge, and prebuilt furigana annotations.
 **No Python, compilation, game-data extraction, or separate downloads are needed.**
@@ -11,8 +11,8 @@ See [UI support and limits](ui-annotations.md) and [controls](dialogue-controls.
 
 ## Fresh installation
 
-1. Download **`starlit-season-furigana-v0.3.0-alpha.3-windows-x64.zip`** from the
-   [release page](https://github.com/Indrico/starlit-seasons-furigana/releases/tag/v0.3.0-alpha.3).
+1. Download **`starlit-season-furigana-v0.3.0-alpha.4-windows-x64.zip`** from the
+   [release page](https://github.com/Indrico/starlit-seasons-furigana/releases/tag/v0.3.0-alpha.4).
    Choose this asset rather than GitHub's automatic **Source code** archives.
 2. Close the game. In Steam, open **Properties → Installed Files → Browse**.
 3. Extract **all contents** of the ZIP into that game folder, next to
@@ -94,7 +94,7 @@ preferences when upgrading or reinstalling.
 
 ## Package contents and limits
 
-Prebuilt annotations cover **56,494 distinct source strings with readings**.
+Prebuilt annotations cover **56,506 distinct source strings with readings**.
 They store source hashes, byte positions, and kana only. The base text comes
 from the running game; the package excludes original dialogue, game archives,
 fonts, saves, and resource keys. UE4SS is bundled with its original MIT license

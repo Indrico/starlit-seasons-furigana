@@ -1,5 +1,27 @@
 # Runtime behavior and verification
 
+## Alpha.4 scheduling and reading checks
+
+On 2026-12-12 the Windows ZIP passed installation, launch through Steam,
+native bridge initialization and startup logo skipping on the supported game.
+An independent timed-exit helper ran alongside each package for a startup
+comparison and was removed after the game closed. Reinstalling the exact ZIP
+verified all 27 owned hashes, restored both English-patch files byte-for-byte
+during removal, and preserved enabled/manual settings. The final installation
+contains no private test helper.
+
+A separate instrumented development build simulated a performance starting
+and ending inside the game. The pinned loader stopped and restarted the fast UI
+timer. An offline replay exercised the recorded Album label order and the
+packaged lookup. See [performance evidence](performance.md) for the method.
+
+The 170 automated tests cover readings, extraction, both installers, frame
+statistics, UI and dialogue behavior. The [reading checks](reading-pipeline.md)
+also verified all 62,508 distinct local strings against the Lua lookup.
+This release did not repeat interactive MV playback, visual menu and log checks
+or controller input. Normal-play branches, additional DLC and a full playthrough
+remain open. Earlier observations below apply to their respective packages.
+
 ## Alpha.3 MV/live suspension and UI preparation
 
 On 2026-11-06, the exact alpha.3 ZIP was installed and launched through Steam

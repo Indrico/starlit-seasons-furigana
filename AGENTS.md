@@ -1,18 +1,33 @@
 # Agent guide
 
 This is the handoff and working guide for AI agents contributing to Starlit
-Season Furigana. The status below was updated on **2026-11-06**. Recheck Git,
+Season Furigana. The status below was updated on **2026-12-12**. Recheck Git,
 release metadata, and the local installation before treating that status as
 current. Keep repository documentation, release notes, and usage instructions
 in **English**.
 
 ## Current development milestone
 
-The current milestone is **v0.3.0-alpha.3**, reducing UI preparation delays
-and suspending furigana work during MV/live performances. Names, menus, and
+The current milestone is **v0.3.0-alpha.4**, reducing UI scheduling delays,
+pausing the fast timer during MV/live and correcting selected readings. Names, menus, and
 backlog were introduced in alpha.1. Check the actual
 GitHub tag and release assets before assuming publication succeeded.
 Read [UI annotations](docs/ui-annotations.md) before editing the new lifecycle.
+
+Alpha.4 checks the UI discovery budget every four candidates including parent
+traversal. Text and image ceilings are 64 and 24. Scheduled inspections run at
+most once per source per tick. Resume interrupted work before fresh requests.
+Briefly retry missing geometry, visibility and backlog row maps, then back off.
+Do not hide the original while waiting. Keep the dialogue registry's ordinary
+32-object limit separate from synchronous choice discovery. The 250 ms timer
+must still run during MV to resume the 16 ms timer. Release native holds when
+the controller is suspended and restore the preference on the next line.
+
+For language fixes, use complete tokenizer boundaries and the longest matching
+`compounds` entry. Restrict ambiguous changes to `source_compounds` by source
+hash. The package has 56,506 annotated strings. Nine records still have missing
+readings. Review [the generation notes](docs/reading-pipeline.md) before extending
+the rules.
 
 Alpha.3 reduces delayed UI readings. Nonwrapping overlays measure span boundaries,
 UI font metrics share a 4,096-entry bounded cache, and plain log runs merge only
@@ -69,7 +84,7 @@ padded host enlarged the footer background and shifted Enter/Esc to the left.
   and temporary UI samplers. Inspect the live ownership state before changing it.
 
 `main` contains the v0.3 UI extension and the v0.2 dialogue/performance changes.
-The player prerelease is **v0.3.0-alpha.3**; verify its GitHub metadata and asset
+The player prerelease is **v0.3.0-alpha.4**. Verify its GitHub metadata and asset
 checksum before installation. Do not overwrite historical release assets.
 The user's local `plan.md` is intentionally untracked.
 
@@ -163,9 +178,9 @@ The public repository is
   `75dc8b081d324fe0598a87b26e37d13a84d3648cbb1d08eb48c514376407a11b`.
   The experimental URL can change; verify the hash and do not substitute a
   newer loader without compatibility testing.
-- Player asset: `starlit-season-furigana-v0.3.0-alpha.3-windows-x64.zip`.
+- Player asset: `starlit-season-furigana-v0.3.0-alpha.4-windows-x64.zip`.
   ZIP SHA-256:
-  `7709f5de8639760f11b548a4c129af83339826226c3586e6a61ed0d8940150d1`.
+  `8eebdf1742fb7d1ad8bd70e72130006d3916b77a2f88ad0b5cdae24368378ace`.
 
 Extract all ZIP contents next to `StarlitSeason.exe`,
 run `Check-Furigana.cmd` with the game closed, then launch through Steam.
@@ -297,23 +312,25 @@ python -m venv .venv
 & '.\.venv\Scripts\python.exe' -m unittest discover -s tests -v
 ```
 
-The current suites contain **147 tests**: 17 reading, 9 extraction, 12
-Python installer, 7 Windows portable, and 102 Lua lookup/layout/runtime/controller/menu/performance
+The current suites contain **170 tests** covering 24 reading, 9 extraction, 12
+Python installer, 7 Windows portable, 4 frame-time summary and 114 Lua lookup/layout/runtime/controller/menu/performance
 tests. These use synthetic data without launching the game. Portable tests
 require Windows; Lua tests require the development dependencies.
 
 The combined private corpus contains 71,309 records and 62,508 distinct strings,
 including dialogue from 163 CML tables. All distinct strings were checked against
-the package lookup; 56,494 annotated entries reproduced the reference spans and
-controls. Candidate coverage is 294,980 of 295,416 visible kanji, with 467
+the package lookup. The 56,506 annotated entries reproduced the reference spans and
+controls. Candidate coverage is 295,405 of 295,416 visible kanji, with nine
 unresolved records. **Zero complete records were manually reviewed.**
 Coverage is not linguistic accuracy.
 
-The exact release ZIP passed a real clean runtime install, Steam launch,
-visible furigana, F7 off/on, removal with identical patch restoration hashes,
-and reinstallation. Verify the published download against the checksum above.
+The alpha.4 ZIP passed installation, a Steam startup check with an independent
+timed-exit test helper, removal and reinstallation. Its fast timer was checked
+with a simulated performance transition in a separate private build. Prior
+visual, F7 and actual MV checks belong to earlier versions. Verify the published
+download against the checksum above.
 See [the verification record](docs/runtime.md) and
-[release notes](docs/releases/v0.3.0-alpha.3.md) for evidence.
+[release notes](docs/releases/v0.3.0-alpha.4.md) for evidence.
 
 For documentation-only changes, check links, commands, and `git diff --check`;
 re-running game tests is unnecessary. For behavior changes, run affected suites
@@ -387,7 +404,7 @@ mod is installed. Do not reinstall or remove a working runtime merely to edit
 source documentation. Keep private test probes out of the final player package.
 
 The v0.3 player ZIP is in the sibling
-`releases/v0.3.0-alpha.3-candidate7/` directory, with the checksum above.
+`releases/v0.3.0-alpha.4-candidate1/` directory, with the checksum above.
 The historical optimized v0.2 ZIP is in `releases/v0.2.0-alpha.1-optimized/`. The
 `v0.2.0-alpha.1-final` folder and candidate record describe an earlier functional
 checkpoint, not the optimized release. Private profiling ZIPs must never be

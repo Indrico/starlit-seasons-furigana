@@ -1,4 +1,4 @@
-STARLIT SEASON FURIGANA - v0.3.0-alpha.3 PRERELEASE
+STARLIT SEASON FURIGANA - v0.3.0-alpha.4 PRERELEASE
 
 Requires THE IDOLM@STER STARLIT SEASON 1.61 / Steam build 8278842 on Windows x64.
 The UE4SS loader, prebuilt native bridge, and furigana annotations are included.
@@ -26,8 +26,9 @@ seconds per page (or longer for more text). Startup logos are skipped while the
 master switch is on. Turning it off restores native behavior; startup changes
 apply on the next launch.
 
-Automatic readings may contain errors.
-This version adds character-name, Japanese menu, and dialogue-backlog readings.
+Automatic readings may contain errors. This version revises selected number
+and word readings and retries menu, name, and log labels sooner as screens open.
+The game's original text stays visible while the layout becomes available.
 Main UI fonts and widths stay native. Menus use smaller ruby; names and backlog
 keep larger readings. Log cards can gain height to fit ruby without shrinking.
 F7 and the master switch restore native UI layout.
@@ -64,8 +65,9 @@ The CMD files run the included PowerShell helper with a process-only execution
 policy setting. They do not change the computer's persistent execution policy.
 
 KNOWN TEST LIMITS
-Functional checks include ordinary dialogue in Story and Album at 1920x1080,
-manual/auto control, keyboard/mouse advance, and synthetic pagination. Every
+Earlier builds were checked in Story and Album at 1920x1080 with keyboard and
+mouse, manual/auto progression, and synthetic pagination. See the release notes
+for what was tested in this build. Every
 cinema/novel/DLC layout, controller input, and a full playthrough remain open.
 This version removes recurring global widget scans and reduces text preparation
 work. Performance depends on hardware and scene; no fixed frame rate is promised.

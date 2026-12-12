@@ -101,30 +101,43 @@ function M.attach_image(source, geometry)
     label:SetVisibility(3)
     local text_slot = canvas:AddChildToCanvas(label)
     text_slot:SetAutoSize(true)
+    text_slot:SetPosition({X = 0, Y = 0})
+    content_slot:SetAutoSize(false)
+    canvas:SetRenderTransformPivot({X = 0, Y = 0})
+    local library = required('/Script/UMG.Default__WidgetLayoutLibrary')
     local result = {source = source, parent = parent, options = {overlay_only = true}}
-    function result:hide() if valid(host) and host:GetFullName() == name then host:SetVisibility(1) end end
+    function result:hide()
+        if not self.hidden and valid(host) and host:GetFullName() == name then
+            host:SetVisibility(1)
+            self.hidden = true
+        end
+    end
     function result:detach() self:hide(); if valid(host) and host:GetFullName() == name then host:RemoveFromParent() end end
     function result:update(binding)
         local g = geometry(source, parent)
         if not g then self:hide(); return false end
-        local dpi = required('/Script/UMG.Default__WidgetLayoutLibrary'):GetViewportScale(source)
+        local dpi = library:GetViewportScale(source)
         local font_size = math.max(14, math.ceil(14 * dpi / (g.absolute_scale or 1)))
-        if self.reading ~= binding.reading or self.font_size ~= font_size then
+        if self.hidden then host:SetVisibility(3); self.hidden = false end
+        if self.reading ~= binding.reading or self.font_size ~= font_size or self.dpi ~= dpi then
             local adjusted = label.Font; adjusted.Size = font_size; label:SetFont(adjusted)
             label:SetText(required('/Script/Engine.Default__KismetTextLibrary'):Conv_StringToText(binding.reading))
-            self.reading, self.font_size = binding.reading, font_size
+            self.reading, self.font_size, self.dpi = binding.reading, font_size, dpi
             label:ForceLayoutPrepass()
-            self.measured = label:GetDesiredSize()
+            local measured = label:GetDesiredSize()
+            self.width, self.height = measured.X, measured.Y
+            content_slot:SetSize({X = self.width, Y = self.height})
         end
-        host:SetVisibility(3)
-        local measured = self.measured
-        content_slot:SetPosition({X = g.position.X + (g.size.X * ((binding.left or 0) + (binding.right or 1))/2 - measured.X/2) * g.scale.X,
-            Y = g.position.Y + ((binding.top or 0) * g.size.Y - measured.Y + 4 * dpi / (g.absolute_scale or 1)) * g.scale.Y})
-        content_slot:SetSize(measured)
-        content_slot:SetAutoSize(false)
-        canvas:SetRenderTransformPivot({X = 0, Y = 0})
-        canvas:SetRenderScale(g.scale)
-        text_slot:SetPosition({X = 0, Y = 0})
+        local x = g.position.X + (g.size.X * ((binding.left or 0) + (binding.right or 1))/2 - self.width/2) * g.scale.X
+        local y = g.position.Y + ((binding.top or 0) * g.size.Y - self.height + 4 * dpi / (g.absolute_scale or 1)) * g.scale.Y
+        if self.x ~= x or self.y ~= y then
+            content_slot:SetPosition({X = x, Y = y})
+            self.x, self.y = x, y
+        end
+        if self.sx ~= g.scale.X or self.sy ~= g.scale.Y then
+            canvas:SetRenderScale(g.scale)
+            self.sx, self.sy = g.scale.X, g.scale.Y
+        end
         return true
     end
     return result
@@ -576,7 +589,7 @@ end
 function Renderer:hide()
     if self:_valid_host() then self.host:SetVisibility(1) end
     if not self:_valid_source() then self.previous_text = nil; return end
-    self.source:SetRenderOpacity(self.original_opacity)
+    if not self.options.overlay_only then self.source:SetRenderOpacity(self.original_opacity) end
     local blur = self.native_blur
     if blur and valid(blur.slot) then
         blur.slot:SetAnchors(blur.anchors)

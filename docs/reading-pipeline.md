@@ -4,7 +4,9 @@
 
 ## Inputs and generation
 
-Use the setup commands in the repository README. The implemented command is:
+Use [the source build instructions](build-from-source.md) for the combined
+dialogue, localization, profile and texture inputs used in player packages.
+For a dialogue-only development build, run
 
 ```powershell
 & '.\.venv\Scripts\python.exe' tools/readings/generate.py .local/extracted/corpus/dialogue.jsonl --profiles .local/extracted/character-profiles-resolved.json --output .local/generated
@@ -33,10 +35,42 @@ For example, replace `EXACT_SOURCE_SHA256` in this structure with that hash:
 ```
 
 These corrections take priority over global token readings only for the matching
-source string. Existing phrase/name matches remain unchanged. The shipped
-override corrects `今日` in one observed reunion dialogue line; it does not
-change the tokenizer's choice for `今日` elsewhere. A hash key avoids copying the
-complete game line into the override file.
+source string. Existing phrase/name matches remain unchanged. The reunion
+dialogue correction uses this format. A hash key avoids copying the complete
+game line into the override file.
+
+### Counters and context
+
+Sudachi can split a word such as `一歩` into an unknown numeral and `歩` read as
+`ほ`. The `compounds` map assigns the whole word `いっぽ` without changing either
+character elsewhere. The matcher chooses the longest sequence of complete
+Sudachi tokens. It stops at name overrides, manually assigned token readings,
+line breaks and controls. This lets `１人前` take priority over `１人` and avoids
+matching `２人` inside `１２人`.
+
+Use `source_compounds` for a correction that depends on context. Keys are
+SHA-256 hashes of the unchanged UTF-8 source, including whitespace and controls.
+The following example assigns the duration reading for one source.
+
+```json
+{"source_compounds":{"EXACT_SOURCE_SHA256":{"1日":"いちにち"}}}
+```
+
+Use ASCII digits in override keys. Only the matching key folds full-width
+digits. An explicit counter reading spans the original digits and kanji
+together, so `２人` receives `ふたり` over both characters. A kana reading remains
+mandatory. For Japanese words with alternating scripts, keep the original
+non-kanji anchors in the override value. For example, `AB型` maps to `ABがた`,
+which puts `がた` over `型` alone. A parenthesized katakana gloss stays plain
+when the dictionary reading aligns with the preceding word by itself.
+
+The current corrections keep ambiguous uses of `一日`, `１日`, `十分` and `今日`
+specific to individual source hashes. A calendar date and a duration can have
+different readings. See [Mitsumura's explanation of 一日](https://www.mitsumura-tosho.co.jp/webmaga/kotoba-to-manabi/kotoba/detail12).
+Fixed expressions have separate entries, including
+[一日千秋](https://www.kanjipedia.jp/kotoba/0000213900),
+[二人三脚](https://www.kanjipedia.jp/kotoba/0005420900) and
+[三位一体](https://www.kanjipedia.jp/kotoba/0002630400).
 
 ## Processing rules
 
@@ -50,7 +84,7 @@ complete game line into the override file.
 
 ## Outputs
 
-All generated outputs should remain under the ignored `.local/` directory.
+Keep generated outputs in the ignored `.local/` directory or a private directory outside the repository.
 
 | File | Contents |
 | --- | --- |
@@ -76,11 +110,32 @@ Plain segments may be combined. Lua control bytes use fixed-width decimal escape
 
 ## Validation and limitations
 
-The eleven tests cover common contextual readings, okurigana, original-text preservation, controls, all supplied given-name overrides, the pronoun/compound boundary, the exact-source `今日再会` correction, small katakana inside surnames, supplementary Unicode, Lua escaping, and duplicate records with separate provenance.
+The 24 reading tests cover token boundaries, digit widths, contextual scope,
+idioms, kana alignment, source reconstruction, controls, profile aliases,
+texture bindings, Lua escaping and duplicate records.
 
-The local build processed 59,361 records, including 53,567 unique source texts. It produced candidate readings for 258,766 of 259,130 visible kanji characters, approximately 99.86%, with 362 records containing unresolved cases. This measures candidate coverage, not linguistic correctness. Zero complete records were manually reviewed.
+The combined build used the same 71,309 records and 62,508 distinct strings
+as alpha.3. The corrections changed 453 distinct strings across 519 records.
+The original source, order, identity, SHA-256 and control segments matched
+the previous build throughout. The 160 name aliases and 99 image bindings
+remained byte-identical in the exported bindings file.
 
-Unresolved groups include counters and numerals, ambiguous `１日`, and expressive elongated spelling. For example, blindly using a dictionary reading of `ついたち` for every `１日` would be wrong in a sentence meaning “one day.” These cases remain visible in the report. Exact-text lookup also does not distinguish identical lines spoken by characters with different preferred readings, resolve arbitrary player-entered names, or handle text changed by a later game update.
+| Measure | Alpha.3 | Updated generation |
+| --- | ---: | ---: |
+| Distinct strings with readings | 56,494 | 56,506 |
+| Visible kanji with a reading, out of 295,416 | 294,980 | 295,405 |
+| Records with unresolved cases | 467 | 9 |
+
+All 62,508 distinct sources passed a Lua 5.4 lookup comparison with the
+generated Python segments. The 56,506 annotated strings reconstructed the
+expected spans and controls. Unannotated strings returned no entry.
+
+Coverage counts whether a candidate exists. Zero complete records have had
+manual linguistic review. The nine remaining unresolved records include
+ambiguous names, stylized text and counters. Other candidates can still be
+wrong even if every kanji has a reading. Exact-text lookup cannot distinguish
+identical lines spoken by different characters or resolve arbitrary
+player-entered names and changed text.
 
 Original character readings are local input. The source-only overrides file also uses names and romanizations from the [official character listing](https://starlit-season.idolmaster.jp/idol/). No original dialogue corpus, generated lookup table, character profile asset, or encryption key is included in this repository.
 
@@ -98,8 +153,7 @@ base segments from that widget. The new `sha256.lua` module is checked against
 Python's SHA-256, including Unicode and block-padding boundaries. Legacy private
 exact-text tables remain supported for source builds.
 
-The Windows packager is a maintainer tool; players do not need to run it:
-
-```powershell
-python tools/build_release.py --loader-zip .local/ue4ss.zip --readings-json .local/generated/readings.json --output .local/starlit-season-furigana-v0.1.0-alpha.2-windows-x64.zip
-```
+Maintainers should pass the combined `readings.json`, calibrated
+`ui-bindings.lua`, compiled native bridge and pinned loader to the
+[Windows packager](../tools/build_release.py). Players can follow
+[the installation guide](usage.md) without generating any files.

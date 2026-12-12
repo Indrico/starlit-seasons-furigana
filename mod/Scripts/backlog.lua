@@ -104,7 +104,8 @@ function M.new()
         -- only once the complete native row order is available.
         if box.cursor < box.count then return nil end
         local row, viewport = box.rows[node:GetAddress()], geometry:read(scroll)
-        if not row or not viewport then return false end
+        if not row then return false end
+        if not viewport then return nil end
         local height, y = row.height, row.top - box.offset
         -- Visible cards plus one card above/below the clipping rectangle.
         return y + height >= -height and y <= viewport[2] + height

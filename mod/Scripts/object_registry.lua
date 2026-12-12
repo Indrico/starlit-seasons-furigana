@@ -10,7 +10,7 @@ function M.new(classes, accept, options)
             end)
         end
     end
-    function self:objects()
+    function self:objects(stop, on_new)
         if not self.initialized then
             self.initialized = true
             for _, class in ipairs(self.classes) do
@@ -26,22 +26,30 @@ function M.new(classes, accept, options)
         -- Keep the snapshot cursor and give new notifications a bounded turn.
         local fresh = self.options.incremental and self.batch_cursor > 1 and #self.pending > 0
         local pending = fresh and self.pending or self.batch
-        local first = fresh and math.max(1, #pending - (self.options.admit_limit or #pending) + 1) or self.batch_cursor
-        local last = math.min(#pending, first + (self.options.admit_limit or #pending) - 1)
-        for index = first, last do
+        local limit = self.options.admit_limit or #pending
+        local first = fresh and math.max(1, #pending - limit + 1) or self.batch_cursor
+        local last = math.min(#pending, first + limit - 1)
+        local processed = 0
+        for offset = 0, last - first do
+            -- Drain fresh arrivals from the end so a time slice can stop
+            -- partway through without losing a notification or moving a tail.
+            local index = fresh and last - offset or first + offset
             local object = pending[index]
             if object:IsValid() and (not accept or accept(object)) then
                 local address = object:GetAddress()
-                if self.options.incremental and self.names[address] ~= object:GetFullName() then
-                    self.added[#self.added + 1] = object
+                local name = object:GetFullName()
+                if self.options.incremental and self.names[address] ~= name then
+                    if on_new then on_new(object, address, name)
+                    else self.added[#self.added + 1] = object end
                 end
-                self.entries[address], self.names[address] = object, object:GetFullName()
+                self.entries[address], self.names[address] = object, name
             end
+            processed = processed + 1
+            if fresh then pending[index] = nil end
+            if stop and processed % 4 == 0 and stop() then break end
         end
-        if fresh then
-            for index = last, first, -1 do pending[index] = nil end
-        else
-            self.batch_cursor = last + 1
+        if not fresh then
+            self.batch_cursor = first + processed
             if self.batch_cursor > #pending then self.batch = nil end
         end
         if not self.options.incremental then for address, object in pairs(self.entries) do
@@ -51,8 +59,14 @@ function M.new(classes, accept, options)
         end end
         return self.entries
     end
-    function self:take_new()
-        self:objects()
+    -- A native choice event needs every label that existed on entry, even
+    -- when ordinary dialogue discovery is partway through a previous batch.
+    function self:drain()
+        repeat self:objects() until not self.batch and #self.pending == 0
+        return self.entries
+    end
+    function self:take_new(stop, on_new)
+        self:objects(stop, on_new)
         local added = self.added
         self.added = {}
         return added

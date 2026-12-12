@@ -1,5 +1,68 @@
 # Performance investigation
 
+## Alpha.4 scheduling and startup comparison
+
+The fast UI timer now pauses during a performance. On the pinned loader, a
+private Steam startup test fed the guard a simulated manager transition.
+The counter stayed at 157 for 3.02 seconds after pausing and advanced by 201
+calls in the next five seconds after resumption. A renderer was present both
+before and after. This exercised real UE4SS timer dispatch with a simulated
+manager. Actual MV frame times for alpha.4 remain unmeasured.
+
+### Scheduling tests
+
+An offline replay fed 346 recorded Album TextBlock identities in their captured
+order into the two versions of the Lua scheduler. Three incomplete multiline
+records used empty text. Both versions matched the same 30 labels. The test
+used 20 ms timer steps, mocked visibility and geometry ready at step two,
+and zero simulated costs for native calls, layout and painting.
+
+| Scheduled application | First | Median | Last |
+| --- | ---: | ---: | ---: |
+| Alpha.3 | 40 ms | 420 ms | 860 ms |
+| Alpha.4 | 20 ms | 40 ms | 100 ms |
+
+These numbers isolate queue delays. They cannot predict time to visible pixels.
+Separate regressions cover geometry, row map and visibility becoming ready one
+tick after admission. Each case took 260 ms in the old scheduler and 20 ms in
+the new one under the same simulated clock. Repeated assignments of identical
+text no longer reset a completed overlay. Real screen animations, native font
+work and large numbers of active controls can still delay a reading.
+
+### Startup captures
+
+On 2026-12-12 both Windows ZIPs were installed in turn on the same machine,
+using the existing 1920 x 1080 settings. One 30-second PresentMon v1 sample
+per version started about three seconds after the logo-skip log. Neither run
+received menu input. A separate local helper requested normal game exit after
+the sample. The helper is absent from both packages.
+
+| Version | Frames | p50 (ms) | p95 (ms) | p99 (ms) | Maximum (ms) | >33.33 ms | >50 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Alpha.3 | 4,817 | 6.079 | 7.413 | 7.720 | 39.515 | 1 | 0 |
+| Alpha.4 | 4,830 | 6.083 | 7.423 | 7.916 | 19.835 | 0 | 0 |
+
+Median intervals were similar. Alpha.4 had a slightly slower p99 and a smaller
+maximum. A single startup sample per package cannot establish a general
+performance change or represent a live performance.
+
+### Revisiting the earlier spikes
+
+`tools/summarize_frametimes.py` now reports the median valid `msGPUActive`
+for intervals on either side of 1000/30 ms. Missing GPU values do not exclude
+frame intervals from the original statistics. These are same-row associations.
+
+| Historical capture | Slow frames | GPU median on slow frames | GPU median on other frames |
+| --- | ---: | ---: | ---: |
+| Before MV suspension | 8 | 6.414 ms | 7.786 ms |
+| Alpha.3 MV with suspension | 141 | 36.348 ms | 7.939 ms |
+| Alpha.1 held dialogue, run 2 | 9 | 2.689 ms | 3.285 ms |
+
+The GPU was active longer during many alpha.3 MV spikes. The other captures
+show a different pattern. These traces do not identify the responsible workload.
+Repeat the same song, stage and camera interval with the base game, loader and
+full mod before attributing the stalls. No graphics settings were changed.
+
 ## Alpha.3 UI preparation and MV/live suspension
 
 The performance gate uses a single initial `LiveManager` snapshot and queued

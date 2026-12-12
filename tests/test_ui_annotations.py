@@ -103,6 +103,57 @@ class UIAnnotationTests(unittest.TestCase):
         self.lua.execute('test_tick()')
         self.assertEqual(self.state.updates, 1)
 
+    def first_render_ms(self):
+        # Only advance time between ticks to isolate scheduling from native costs.
+        return self.lua.execute('''
+            for tick=0,50 do
+                clock=tick*0.020
+                ui:tick()
+                if updates>0 then return tick*20 end
+            end
+            error('No reading rendered within one simulated second')
+        ''')
+
+    def test_cold_menu_retries_on_first_tick_with_geometry(self):
+        self.lua.execute('''
+            local relative=ui.geometry.relative
+            ui.geometry.relative=function(...)
+                if clock>=0.020 then return relative(...) end
+            end
+        ''')
+        self.assertEqual(self.first_render_ms(), 20)
+
+    def test_cold_log_name_retries_when_row_map_finishes(self):
+        self.lua.execute('''
+            expected_min=14
+            local w=objects[1]
+            w.name='TextBlock /Engine/Transient.WBP_Commu_LogNode_C.text_name_active'
+            w.GetFName=function()return {ToString=function()return 'text_name_active' end}end
+            ui.bindings.names={[require('sha256').hex(w.text)]=true}
+            ui.backlog.describe=function() return {node={}} end
+            ui.backlog.in_range=function()
+                if clock>=0.020 then return true end
+                return nil -- The ordered row map is still rebuilding.
+            end
+        ''')
+        self.assertEqual(self.first_render_ms(), 20)
+
+    def test_initially_hidden_label_renders_on_first_visible_tick(self):
+        self.lua.execute('objects[1].IsVisible=function() return clock>=0.020 end')
+        self.assertEqual(self.first_render_ms(), 20)
+
+    def test_cold_admission_skips_burst_of_generated_widgets_within_six_ticks(self):
+        self.lua.execute('''
+            for i=1,345 do
+                objects[i]=source(i)
+                objects[i].generated=true
+            end
+            objects[346]=source(346)
+        ''')
+        self.assertLessEqual(self.first_render_ms(), 100)  # Ticks at 0, 20, ... 100 ms.
+        self.assertTrue(self.lua.eval('ui.entries[346].applied and #ui.order==1'))
+        self.assertEqual(self.state.scans, 3)
+
     def test_many_native_callbacks_share_a_budget_instead_of_forcing_all_cold_work(self):
         self.lua.execute('''
             local attach=package.loaded.umg_ruby.attach
@@ -124,6 +175,70 @@ class UIAnnotationTests(unittest.TestCase):
         ''')
         self.assertEqual(self.state.scans, 3)
         self.assertEqual(self.state.updates, 2)
+
+    def test_repeated_assignments_do_not_hide_or_redraw_and_style_still_refreshes(self):
+        self.lua.execute('''
+            test_tick()
+            local baseline=hides
+            for i=1,100 do ui:changed(objects[1],true) end
+            assert(hides==baseline and updates==1)
+            objects[1].Font.Size=32
+            test_tick()
+            assert(detaches==1 and updates==2)
+            ui.budget_window=math.floor(clock/0.016);ui.budget_spent=0.006
+            objects[1].text='unknown'
+            ui:changed(objects[1],true)
+            assert(hides>baseline and not ui.entries[1].key)
+            test_tick();assert(updates==2)
+        ''')
+
+    def test_unknown_and_known_name_hashes_only_change_with_the_text(self):
+        self.lua.execute('''
+            expected_min=14
+            local w=objects[1]
+            w.name='TextBlock /Engine/Transient.WBP_Commu_MessageName.charaname_text'
+            local sha=require('sha256')
+            local original=sha.hex
+            ui.bindings.names={[original(w.text)]=true}
+            local hashes=0
+            sha.hex=function(t) hashes=hashes+1;return original(t) end
+            for i=1,100 do test_tick() end
+            assert(hashes==1 and updates==1)
+            w.text='名前'
+            for i=1,100 do test_tick() end
+            assert(hashes==2 and updates==1 and not ui.entries[1].key)
+            w.text='学校';test_tick()
+            assert(hashes==3 and updates==2)
+        ''')
+
+    def test_missing_geometry_retries_once_per_tick_then_backs_off(self):
+        self.lua.execute('''
+            local checks=0
+            ui.geometry.relative=function() checks=checks+1 end
+            for i=0,16 do
+                clock=i*0.020;ui:tick()
+                assert(checks==i+1)
+            end
+            assert(not next(ui.waiting))
+            for i=17,24 do clock=i*0.020;ui:tick() end
+            assert(checks==17 and updates==0)
+            test_tick();assert(checks==18)
+        ''')
+
+    def test_off_and_suspension_drop_partial_retries_without_inspecting(self):
+        self.lua.execute('''
+            local count=0
+            ui.geometry.relative=function()count=count+1 end
+            ui:tick();assert(next(ui.waiting))
+            ui:set_enabled(false);test_tick()
+            assert(count==1 and not next(ui.waiting))
+            ui:set_enabled(true);test_tick()
+            assert(count==2 and next(ui.waiting))
+            ui:set_suspended(true);test_tick()
+            assert(count==2 and not next(ui.waiting))
+            ui:set_suspended(false);test_tick()
+            assert(count==3)
+        ''')
 
     def test_recycled_object_identity_drops_its_old_overlay(self):
         self.lua.execute("test_tick(); objects[1].name='Other object'; test_tick()")
@@ -223,8 +338,10 @@ class UIAnnotationTests(unittest.TestCase):
                 return renderer
             end
             local elapsed=0
+            -- test_tick advances wall time even while annotations are off
+            -- and the disabled timer makes no calls to the budget clock.
             ui=module.new({[objects[1].text]={{base=objects[1].text,reading='a'}}},
-                {clock=function() elapsed=elapsed+0.001;return elapsed end},{},function()end)
+                {clock=function() elapsed=elapsed+0.001;return clock+elapsed end},{},function()end)
             test_tick()
         ''')
         self.assertEqual(self.state.updates, 0)
@@ -250,7 +367,7 @@ class UIAnnotationTests(unittest.TestCase):
             end
             local elapsed=0
             ui=module.new({['old']={{base='old',reading='a'}},['new']={{base='new',reading='b'}}},
-                {clock=function()elapsed=elapsed+0.001;return elapsed end},{},function()end)
+                {clock=function()elapsed=elapsed+0.001;return clock+elapsed end},{},function()end)
             objects[1].text='old';test_tick()
             objects[1].text='new';ui:changed(objects[1])
             for i=1,30 do test_tick() end
@@ -359,6 +476,9 @@ class BacklogTests(unittest.TestCase):
             end
             description.node=rows[1];assert(backlog:in_range(description,geometry)==false)
             description.node=rows[100];assert(backlog:in_range(description,geometry)==false)
+            description.node=rows[50]
+            geometry.read=function()return nil end
+            assert(backlog:in_range(description,geometry)==nil)
         ''')
         self.assertLessEqual(self.lua.globals().count, 6)
 
